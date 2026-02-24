@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expense Premium</title>
+
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #0f0f0f;
+    margin: 0;
+    padding: 20px;
+    color: white;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+}
+
+h1 {
+    text-align: center;
+    font-weight: 300;
+    letter-spacing: 1px;
+}
+
+.balance-card {
+    margin-top: 20px;
+    padding: 25px;
+    border-radius: 20px;
+    background: linear-gradient(145deg, #1c1c1c, #141414);
+    box-shadow: 5px 5px 15px #0a0a0a,
+                -5px -5px 15px #1f1f1f;
+    text-align: center;
+    font-size: 24px;
+}
+
+.columns {
+    display: flex;
+    gap: 20px;
+    margin-top: 30px;
+}
+
+.column {
+    flex: 1;
+    background: #1a1a1a;
+    padding: 20px;
+    border-radius: 20px;
+}
+
+.column h3 {
+    text-align: center;
+    font-weight: 400;
+    margin-bottom: 15px;
+}
+
+.income-title { color: #00ff9d; }
+.expense-title { color: #ff4d4f; }
+
+.item {
+    background: #222;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+    transition: 0.3s;
+}
+
+.item:hover {
+    background: #2a2a2a;
+}
+
+.item-top {
+    display: flex;
+    justify-content: space-between;
+}
+
+.date {
+    font-size: 12px;
+    color: #aaa;
+}
+
+.amount-income {
+    color: #00ff9d;
+}
+
+.amount-expense {
+    color: #ff4d4f;
+}
+
+.delete {
+    background: none;
+    border: none;
+    color: #ff4d4f;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 30px;
+}
+
+input, select, button {
+    padding: 10px;
+    border-radius: 10px;
+    border: none;
+    background: #1c1c1c;
+    color: white;
+}
+
+button {
+    background: #00c3ff;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    opacity: 0.8;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>💳 บันทึกรายรับรายจ่าย 💳</h1>
+
+    <div class="balance-card">
+        ยอดคงเหลือ<br>
+        <strong id="balance">0.00 บาท</strong>
+    </div>
+
+    <form id="form">
+        <input type="date" id="date" required>
+        <input type="text" id="desc" placeholder="รายละเอียด" required>
+        <input type="number" id="amount" step="0.01" placeholder="จำนวนเงิน" required>
+        <select id="type">
+            <option value="income">รายรับ</option>
+            <option value="expense">รายจ่าย</option>
+        </select>
+        <button type="submit">เพิ่มรายการ</button>
+    </form>
+
+    <div class="columns">
+        <div class="column">
+            <h3 class="income-title">รายรับ</h3>
+            <div id="incomeList"></div>
+        </div>
+
+        <div class="column">
+            <h3 class="expense-title">รายจ่าย</h3>
+            <div id="expenseList"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+
+const balanceEl = document.getElementById("balance");
+const incomeList = document.getElementById("incomeList");
+const expenseList = document.getElementById("expenseList");
+const form = document.getElementById("form");
+const dateInput = document.getElementById("date");
+
+dateInput.valueAsDate = new Date();
+
+function formatMoney(number) {
+    return number.toLocaleString("th-TH", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+function formatDate(dateStr) {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString("th-TH");
+}
+
+function updateUI() {
+    incomeList.innerHTML = "";
+    expenseList.innerHTML = "";
+    let balance = 0;
+
+    transactions.sort((a,b) => new Date(b.date) - new Date(a.date));
+
+    transactions.forEach((t, index) => {
+        balance += t.type === "income" ? t.amount : -t.amount;
+
+        const div = document.createElement("div");
+        div.classList.add("item");
+
+        div.innerHTML = `
+            <div class="item-top">
+                <div>
+                    <div class="date">${formatDate(t.date)}</div>
+                    <strong>${t.desc}</strong>
+                </div>
+                <button class="delete" onclick="deleteItem(${index})">×</button>
+            </div>
+            <div class="${t.type === "income" ? "amount-income" : "amount-expense"}">
+                ${t.type === "income" ? "+" : "-"} ${formatMoney(t.amount)} บาท
+            </div>
+        `;
+
+        if (t.type === "income") {
+            incomeList.appendChild(div);
+        } else {
+            expenseList.appendChild(div);
+        }
+    });
+
+    balanceEl.textContent = formatMoney(balance) + " บาท";
+    balanceEl.style.color = balance >= 0 ? "#00ff9d" : "#ff4d4f";
+
+    localStorage.setItem("transactions", JSON.stringify(transactions));
+}
+
+function deleteItem(index) {
+    transactions.splice(index, 1);
+    updateUI();
+}
+
+form.addEventListener("submit", function(e){
+    e.preventDefault();
+
+    const date = document.getElementById("date").value;
+    const desc = document.getElementById("desc").value;
+    const amount = parseFloat(document.getElementById("amount").value);
+    const type = document.getElementById("type").value;
+
+    transactions.push({date, desc, amount, type});
+    form.reset();
+    dateInput.valueAsDate = new Date();
+    updateUI();
+});
+
+updateUI();
+</script>
+
+</body>
+</html>
